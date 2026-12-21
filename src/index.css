@@ -1,0 +1,215 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-ink-950: #070a0e;
+  --color-ink-900: #0b1016;
+  --color-ink-850: #0f151d;
+  --color-ink-800: #131b25;
+  --color-ink-700: #1a2431;
+  --color-ink-600: #243244;
+  --color-line: #1e2936;
+  --color-fog-100: #e8eef6;
+  --color-fog-300: #a9b8c9;
+  --color-fog-500: #6d7f93;
+  --color-fog-700: #46576a;
+
+  --color-labsa: #f5b041;
+  --color-spent: #2dd4bf;
+  --color-lab: #60a5fa;
+  --color-acid: #a3e635;
+  --color-trade: #f472b6;
+  --color-order: #a78bfa;
+  --color-due: #fb7185;
+}
+
+/* small helper vars used by inline SVG charts */
+:root {
+  --track: rgba(255, 255, 255, 0.045);
+  --dot-fill: #0b1016;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    scroll-behavior: smooth;
+  }
+
+  html.light {
+    color-scheme: light;
+  }
+
+  body {
+    background-color: var(--color-ink-950);
+    color: var(--color-fog-100);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  ::selection {
+    background: rgba(245, 176, 65, 0.28);
+  }
+}
+
+/* page backdrop: a faint plant-blueprint grid with two soft glows */
+.app-bg {
+  background-image:
+    radial-gradient(1100px 620px at 12% -8%, rgba(245, 176, 65, 0.10), transparent 62%),
+    radial-gradient(900px 620px at 96% 4%, rgba(45, 212, 191, 0.09), transparent 60%),
+    linear-gradient(to right, rgba(148, 163, 184, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.045) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 44px 44px, 44px 44px;
+}
+
+.panel {
+  background: linear-gradient(180deg, rgba(19, 27, 37, 0.92) 0%, rgba(13, 19, 26, 0.92) 100%);
+  border: 1px solid rgba(148, 163, 184, 0.13);
+  border-radius: 14px;
+  box-shadow:
+    0 1px 0 0 rgba(255, 255, 255, 0.04) inset,
+    0 18px 40px -28px rgba(0, 0, 0, 0.9);
+}
+
+.panel-hover {
+  transition: border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+}
+.panel-hover:hover {
+  border-color: rgba(148, 163, 184, 0.26);
+  box-shadow:
+    0 1px 0 0 rgba(255, 255, 255, 0.06) inset,
+    0 24px 48px -30px rgba(0, 0, 0, 0.95);
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "zero" 0;
+}
+
+.hairline {
+  border-color: rgba(148, 163, 184, 0.12);
+}
+
+/* ------------------------------------------------------------------ */
+/* Light theme: the neutral palette flips, accents stay put             */
+/* ------------------------------------------------------------------ */
+
+html.light {
+  --color-ink-950: #f3f6fa;
+  --color-ink-900: #ffffff;
+  --color-ink-850: #f8fafc;
+  --color-ink-800: #eef2f7;
+  --color-ink-700: #e2e8f0;
+  --color-ink-600: #cbd5e1;
+  --color-line: #e2e8f0;
+  --color-fog-100: #0f172a;
+  --color-fog-300: #334155;
+  --color-fog-500: #64748b;
+  --color-fog-700: #94a3b8;
+
+  /* hairlines and fills are authored as white/alpha — invert them for light surfaces */
+  --color-white: #0f172a;
+  --color-black: #ffffff;
+
+  --track: rgba(15, 23, 42, 0.06);
+  --dot-fill: #ffffff;
+}
+
+html.light .app-bg {
+  background-image:
+    radial-gradient(1100px 620px at 12% -8%, rgba(245, 176, 65, 0.16), transparent 62%),
+    radial-gradient(900px 620px at 96% 4%, rgba(45, 212, 191, 0.14), transparent 60%),
+    linear-gradient(to right, rgba(15, 23, 42, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.045) 1px, transparent 1px);
+}
+
+html.light .panel {
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  border-color: rgba(15, 23, 42, 0.1);
+  box-shadow:
+    0 1px 0 0 rgba(255, 255, 255, 0.9) inset,
+    0 16px 36px -28px rgba(15, 23, 42, 0.35);
+}
+
+html.light .panel-hover:hover {
+  border-color: rgba(15, 23, 42, 0.22);
+  box-shadow:
+    0 1px 0 0 rgba(255, 255, 255, 0.9) inset,
+    0 22px 44px -30px rgba(15, 23, 42, 0.4);
+}
+
+/* accent colours stay identical in charts, but need more weight as text on white */
+html.light .text-labsa { color: #a16207; }
+html.light .text-spent { color: #0f766e; }
+html.light .text-lab { color: #1d4ed8; }
+html.light .text-acid { color: #4d7c0f; }
+html.light .text-trade { color: #be185d; }
+html.light .text-order { color: #6d28d9; }
+html.light .text-due { color: #be123c; }
+html.light .text-emerald-300 { color: #047857; }
+
+html.light ::-webkit-scrollbar-track {
+  background: #f3f6fa;
+}
+html.light ::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-color: #f3f6fa;
+}
+html.light ::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* thin, quiet scrollbars */
+::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+::-webkit-scrollbar-track {
+  background: #070a0e;
+}
+::-webkit-scrollbar-thumb {
+  background: #1f2a38;
+  border-radius: 999px;
+  border: 2px solid #070a0e;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #2c3b4e;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes waveSlide {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.liquid-wave {
+  animation: waveSlide 7s linear infinite;
+}
+
+@keyframes pulseDot {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.35;
+    transform: scale(0.82);
+  }
+}
+
+.pulse-dot {
+  animation: pulseDot 2.4s ease-in-out infinite;
+}
