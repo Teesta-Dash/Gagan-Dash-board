@@ -28,18 +28,13 @@ jobs:
         run: npm ci || npm install
 
       - name: Build
-        # Pages serves a project site from /<repo-name>/, so the asset base
-        # has to match or every script, style and data file 404s.
+        # Pages serves a project site from /<repo-name>/, so the asset base has to
+        # match or every script, style and data file 404s.
         env:
           VITE_BASE: /${{ github.event.repository.name }}/
         run: npm run build
 
       - uses: actions/configure-pages@v5
-        with:
-          # Turn Pages on from the workflow itself, so the repo needs no manual
-          # Settings change before the first deploy.
-          enablement: true
-
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
