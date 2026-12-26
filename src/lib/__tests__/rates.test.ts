@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { fyWeightedRate, monthlyRates } from '../analytics';
+import { fyWeightedRate, indexVsAverage, monthlyRates } from '../analytics';
 import { parseTallyMonthly } from '../tally';
 
 const dir = join(process.cwd(), 'public', 'uploads', 'tally');
@@ -36,5 +36,18 @@ describe('average rates', () => {
 
   it('gives no FY rate when nothing moved', () => {
     expect(fyWeightedRate([], 'out')).toBeNull();
+  });
+});
+
+describe('indexVsAverage', () => {
+  it('returns a fraction, because pct() scales by 100', () => {
+    // July LABSA averaged 157262 against an FY average of 170305: 7.7% below it.
+    expect(indexVsAverage(157262, 170305)).toBeCloseTo(-0.0766, 4);
+  });
+
+  it('has no index where there is no rate or no average', () => {
+    expect(indexVsAverage(null, 170305)).toBeNull();
+    expect(indexVsAverage(157262, null)).toBeNull();
+    expect(indexVsAverage(157262, 0)).toBeNull();
   });
 });

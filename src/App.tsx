@@ -8,6 +8,7 @@ import {
   FileSpreadsheet,
   LayoutDashboard,
   Moon,
+  IndianRupee,
   ReceiptIndianRupee,
   RotateCw,
   Sun,
@@ -18,6 +19,7 @@ import {
 import { useWorkbook } from './data/useWorkbook';
 import { Loader } from './components/Loader';
 import { Overview } from './views/Overview';
+import { Pricing } from './views/Pricing';
 import { Sales } from './views/Sales';
 import { Purchases } from './views/Purchases';
 import { Production } from './views/Production';
@@ -84,7 +86,7 @@ function writeStoredTheme(theme: 'dark' | 'light') {
   }
 }
 
-type TabId = 'overview' | 'sales' | 'purchases' | 'production' | 'stock' | 'orders' | 'receivables' | 'ledger' | 'source';
+type TabId = 'overview' | 'sales' | 'purchases' | 'production' | 'stock' | 'orders' | 'receivables' | 'pricing' | 'ledger' | 'source';
 
 const TABS: { id: TabId; label: string; icon: typeof LayoutDashboard }[] = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
@@ -94,6 +96,7 @@ const TABS: { id: TabId; label: string; icon: typeof LayoutDashboard }[] = [
   { id: 'stock', label: 'Stock & tanks', icon: Database },
   { id: 'orders', label: 'Orders', icon: ClipboardList },
   { id: 'receivables', label: 'Receivables', icon: ReceiptIndianRupee },
+  { id: 'pricing', label: 'Pricing', icon: IndianRupee },
   { id: 'ledger', label: 'Ledger', icon: Table },
   { id: 'source', label: 'Data source', icon: FileSpreadsheet },
 ];
@@ -304,6 +307,7 @@ export default function App() {
             {tab === 'stock' && <Stock {...viewProps} />}
             {tab === 'orders' && <Orders {...viewProps} />}
             {tab === 'receivables' && <Receivables {...viewProps} />}
+            {tab === 'pricing' && <Pricing {...viewProps} />}
             {tab === 'ledger' && <Ledger {...viewProps} />}
             {tab === 'source' && <Source {...viewProps} onUpload={handleUpload} />}
           </motion.main>

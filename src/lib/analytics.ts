@@ -122,3 +122,12 @@ export function fyWeightedRate(rows: TallyMonthRow[], dir: 'in' | 'out'): number
   }
   return qty > 0 ? value / qty : null;
 }
+
+/**
+ * How far a month's rate sits from its own average, as a FRACTION — pct() multiplies
+ * by 100, so returning percentage points here renders 7.7% as 765.9%.
+ */
+export function indexVsAverage(rate: number | null, average: number | null): number | null {
+  if (rate === null || average === null || !average) return null;
+  return rate / average - 1;
+}
