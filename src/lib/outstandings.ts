@@ -1,4 +1,4 @@
-import { parseCsv } from './tally';
+import { parseCsv } from './csv';
 
 export type BillSide = 'receivable' | 'payable';
 

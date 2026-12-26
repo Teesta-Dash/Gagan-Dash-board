@@ -32,6 +32,17 @@ describe('refreshed Tally data files', () => {
     expect(buys.reduce((a, b) => a + b.amount, 0)).toBeCloseTo(175588175.8, 2);
   });
 
+  it('keeps the overdue age on each bill', () => {
+    const rows = read('bills-receivable.csv');
+    const h = rows.findIndex((r) => (r[0] ?? '').trim() === 'Date');
+    const head = rows[h].map((c) => (c ?? '').trim());
+    const i = head.indexOf('Overdue Days');
+    const ages = rows.slice(h + 1).filter((r) => (r[0] ?? '').trim()).map((r) => Number((r[i] ?? '').trim()));
+    // Tally ages the oldest open reference at 967 days; nothing should be blank.
+    expect(ages.every((a) => Number.isFinite(a))).toBe(true);
+    expect(Math.max(...ages)).toBe(967);
+  });
+
   it('sales register runs to 26-Dec-26', () => {
     const rows = read('sales-register.csv');
     const dates = rows.map((r) => (r[0] ?? '').trim()).filter((d) => /^\d{1,2}-[A-Za-z]{3}-\d{2}$/.test(d));

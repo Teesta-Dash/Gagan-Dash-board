@@ -204,7 +204,8 @@ function bills(rows, title) {
         type: '',
         amount: pending,
         due: fmtDate(r[7]),
-        overdue: typeof r[8] === 'number' ? String(r[8]) : '',
+        // Tally writes the age as a string ('967'), not a number.
+        overdue: r[8] === null || r[8] === undefined || r[8] === '' ? '' : String(Number(r[8]) || 0),
       };
       total += pending;
       out.push(cur);

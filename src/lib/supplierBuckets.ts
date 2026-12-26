@@ -1,5 +1,5 @@
 import type { BillRow, Bucket } from './outstandings';
-import { parseCsv } from './tally';
+import { parseCsv } from './csv';
 
 const clean = (v: string | undefined) => (v ?? '').trim();
 const money = (v: string | undefined) => {
