@@ -18,7 +18,14 @@ export interface BillRow {
   isTrade: boolean;
   taxable: number | null;
   gst: number | null;
+  /** What the invoice was raised for. Larger than `amount` on a part-paid bill. */
+  invoiceTotal: number | null;
   bucket: Bucket | null;
+}
+
+export interface InvoiceTax {
+  taxable: number;
+  gst: number;
 }
 
 const clean = (v: string | undefined) => (v ?? '').trim();
@@ -66,6 +73,7 @@ export function parseBills(text: string, side: BillSide): BillRow[] {
       isTrade: voucherType === tradeType,
       taxable: null,
       gst: null,
+      invoiceTotal: null,
       bucket: null,
     });
   }
@@ -87,4 +95,51 @@ export function nonTradeByType(rows: BillRow[]): { type: string; count: number; 
     by.set(key, e);
   }
   return [...by.values()].sort((a, b) => b.amount - a.amount);
+}
+
+const SALES_TAXABLE = ['sales labsa', 'sulphuric acid 75-98%', 'carriage outward-labsa gst', 'insurance outward'];
+
+/** Voucher number -> the taxable value and tax on that invoice, summed over its rows. */
+export function invoiceTaxIndex(salesCsv: string, purchaseCsv: string): Map<string, InvoiceTax> {
+  const out = new Map<string, InvoiceTax>();
+
+  const add = (text: string, isTaxable: (h: string) => boolean, isGst: (h: string) => boolean) => {
+    const rows = parseCsv(text);
+    const h = rows.findIndex((r) => clean(r[0]).toLowerCase() === 'date');
+    if (h < 0) return;
+    const head = rows[h].map((c) => clean(c).toLowerCase());
+    const iNo = head.indexOf('voucher no.');
+    if (iNo < 0) return;
+    const taxCols = head.map((c, i) => (isTaxable(c) ? i : -1)).filter((i) => i >= 0);
+    const gstCols = head.map((c, i) => (isGst(c) ? i : -1)).filter((i) => i >= 0);
+    for (let i = h + 1; i < rows.length; i++) {
+      const r = rows[i];
+      const vno = clean(r[iNo]);
+      if (!vno) continue;
+      const taxable = taxCols.reduce((a, c) => a + money(r[c]), 0);
+      const gst = gstCols.reduce((a, c) => a + money(r[c]), 0);
+      if (!taxable && !gst) continue;
+      const e = out.get(vno) ?? { taxable: 0, gst: 0 };
+      e.taxable += taxable;
+      e.gst += gst;
+      out.set(vno, e);
+    }
+  };
+
+  add(salesCsv, (h) => SALES_TAXABLE.includes(h), (h) => h.includes('output'));
+  add(
+    purchaseCsv,
+    (h) => /purchase|barrels|packing|expenses|acid|store|spares/.test(h) && !h.includes('input tax'),
+    (h) => h.includes('input tax credit'),
+  );
+  return out;
+}
+
+/** Attach the invoice's split to each bill. Bills with no matching invoice stay null. */
+export function applyTaxSplit(bills: BillRow[], index: Map<string, InvoiceTax>): BillRow[] {
+  return bills.map((b) => {
+    const t = index.get(b.ref);
+    if (!t) return b;
+    return { ...b, taxable: t.taxable, gst: t.gst, invoiceTotal: t.taxable + t.gst };
+  });
 }
