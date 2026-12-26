@@ -279,6 +279,19 @@ export function Source({ data, onUpload }: ViewProps & { onUpload: (file: File) 
       )}
 
       <p className="px-1 font-mono text-[10.5px] text-fog-700">
+        Every panel's source, column by column, is written up in{' '}
+        <a
+          className="text-fog-500 underline underline-offset-2 hover:text-fog-300"
+          href="https://github.com/Teesta-Dash/Gagan-Dash-board/blob/main/docs/DATA-SOURCES.md"
+          target="_blank"
+          rel="noreferrer"
+        >
+          DATA-SOURCES.md
+        </a>
+        .
+      </p>
+
+      <p className="px-1 font-mono text-[10.5px] text-fog-700">
         Parsed {new Date(data.parsedAt).toLocaleString('en-IN')} · colours used across the dashboard: <span style={{ color: C.labsa }}>LABSA</span>,{' '}
         <span style={{ color: C.spent }}>acid 75–98%</span>, <span style={{ color: C.lab }}>LAB</span>, <span style={{ color: C.acid }}>acid 98%</span>.
       </p>
