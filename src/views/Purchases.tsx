@@ -63,11 +63,11 @@ export function Purchases({ data, period }: ViewProps) {
           icon={<Boxes className="h-4 w-4" />}
         />
         <Kpi
-          label="Realised LAB rate"
+          label="Average LAB rate"
           value={labRate ?? 0}
           format={(n) => (labRate ? inr(n) : '—')}
-          delta={labT.delta}
-          deltaLabel={labT.label}
+          delta={period === 'all' ? null : labT.delta}
+          deltaLabel={period === 'all' ? undefined : labT.label}
           spark={months.map((m) => tallyRate(M.lab, m, 'in') ?? 0)}
           color={C.lab}
           icon={<TrendingUp className="h-4 w-4" />}
@@ -84,11 +84,11 @@ export function Purchases({ data, period }: ViewProps) {
           delay={0.1}
         />
         <Kpi
-          label="Realised acid rate"
+          label="Average acid rate"
           value={acidRate ?? 0}
           format={(n) => (acidRate ? inr(n) : '—')}
-          delta={acidT.delta}
-          deltaLabel={acidT.label}
+          delta={period === 'all' ? null : acidT.delta}
+          deltaLabel={period === 'all' ? undefined : acidT.label}
           spark={months.map((m) => tallyRate(M.acid98, m, 'in') ?? 0)}
           color={C.acid}
           icon={<TrendingUp className="h-4 w-4" />}
@@ -119,7 +119,7 @@ export function Purchases({ data, period }: ViewProps) {
         <Panel className="xl:col-span-8" delay={0.1}>
           <PanelHeader
             title="Inwards by month"
-            subtitle="Tally monthly summary inwards. Line: realised LAB purchase rate (value ÷ tonnes)."
+            subtitle="Tally monthly summary inwards. Line: average LAB purchase rate (value ÷ tonnes)."
           />
           <div className="px-4 pt-3 pb-2 sm:px-5">
             <Legend

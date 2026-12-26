@@ -61,12 +61,12 @@ export function Sales({ data, period }: ViewProps) {
           icon={<PackageCheck className="h-4 w-4" />}
         />
         <Kpi
-          label="Realised LABSA rate"
+          label="Average LABSA rate"
           value={labsaRate ?? 0}
           format={(n) => (labsaRate ? inr(n) : '—')}
-          delta={labsaT.delta}
-          deltaLabel={labsaT.label}
-          sub={<span className="text-fog-300">ex-carriage</span>}
+          delta={period === 'all' ? null : labsaT.delta}
+          deltaLabel={period === 'all' ? undefined : labsaT.label}
+          sub={<span className="text-fog-300">{period === 'all' ? 'FY to date · ex-carriage' : 'ex-carriage'}</span>}
           spark={months.map((m) => tallyRate(M.labsa, m, 'out') ?? 0)}
           color={C.order}
           icon={<TrendingUp className="h-4 w-4" />}
@@ -83,11 +83,12 @@ export function Sales({ data, period }: ViewProps) {
           delay={0.1}
         />
         <Kpi
-          label="Acid realised rate"
+          label="Average acid rate"
           value={acidRate ?? 0}
           format={(n) => (acidRate ? inr(n) : '—')}
-          delta={acidT.delta}
-          deltaLabel={acidT.label}
+          delta={period === 'all' ? null : acidT.delta}
+          deltaLabel={period === 'all' ? undefined : acidT.label}
+          sub={period === 'all' ? <span className="text-fog-300">FY to date</span> : undefined}
           spark={months.map((m) => tallyRate(M.acid7598, m, 'out') ?? 0)}
           color={C.spent}
           icon={<TrendingUp className="h-4 w-4" />}
@@ -117,8 +118,8 @@ export function Sales({ data, period }: ViewProps) {
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
         <Panel className="xl:col-span-8" delay={0.1}>
           <PanelHeader
-            title="Dispatch volume and realised rate"
-            subtitle="Tally sales outwards per month. Line: LABSA 90% realised rate (sales value ÷ tonnes, carriage excluded)."
+            title="Dispatch volume and average rate"
+            subtitle="Tally sales outwards per month. Line: LABSA 90% average rate (sales value ÷ tonnes, carriage excluded)."
           />
           <div className="px-4 pt-3 pb-2 sm:px-5">
             <Legend
@@ -167,7 +168,7 @@ export function Sales({ data, period }: ViewProps) {
                 <span className="tabular font-mono text-fog-100">{labsaRows.filter((t) => (t.freight ?? 0) > 0).length}</span>
               </div>
               <p className="pt-1 text-[11px] leading-relaxed text-fog-700">
-                Tally books carriage outward as a separate ledger, so the realised rate above is the clean ex-carriage price.
+                Tally books carriage outward as a separate ledger, so the average rate above is the clean ex-carriage price.
               </p>
             </div>
           </div>
