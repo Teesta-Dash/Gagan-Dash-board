@@ -68,6 +68,10 @@ export function Parties({ data }: ViewProps) {
   const table = partyTable(side === 'sales' ? data.sales : data.purchases, side === 'sales' ? tradeIn : tradeOut);
   const parties = table.rows.slice(0, 12);
   const loose = table.unmatched;
+  // The table is cut to the top twelve by value, so outstanding on the parties below
+  // that is off screen too. Report both, or the Outstanding column hides money.
+  const belowCut = table.rows.slice(12).reduce((a, r) => ({ total: a.total + r.outstanding, bills: a.bills + r.openBills }), { total: 0, bills: 0 });
+  const offTable = { total: belowCut.total + loose.outstanding, bills: belowCut.bills + loose.bills };
   const bucketTotals = (['lab-acid', 'other-raw', 'other', 'unclassified'] as const)
     .map((k) => ({ k, bills: tradeOut.filter((b) => b.bucket === k), total: sum(tradeOut.filter((b) => b.bucket === k)) }))
     .filter((x) => x.bills.length > 0);
@@ -168,12 +172,27 @@ export function Parties({ data }: ViewProps) {
         />
         <DataTable rows={parties} columns={partyCols} rowKey={(r) => r.party} pageSize={12}
           exportName={`parties-${side}`} initialSort={{ key: 'value', dir: 'desc' }} />
-        {loose.bills > 0 && (
+        {offTable.bills > 0 && (
           <p className="mt-2 border-t border-fog-800 pt-2 text-xs text-fog-400">
-            Not in this table: <span className="text-fog-100">{inr(loose.outstanding)}</span> outstanding on{' '}
-            {num(loose.bills)} {loose.bills === 1 ? 'bill' : 'bills'} whose party raised no voucher in the register
-            period, so there is no activity to compare it against — {loose.parties.slice(0, 3).join(', ')}
-            {loose.parties.length > 3 ? ` and ${num(loose.parties.length - 3)} more` : ''}.
+            Not in this table: <span className="text-fog-100">{inr(offTable.total)}</span> outstanding on{' '}
+            {num(offTable.bills)} {offTable.bills === 1 ? 'bill' : 'bills'}
+            {belowCut.bills > 0 && (
+              <>
+                {' '}
+                — <span className="text-fog-100">{inr(belowCut.total)}</span> on {num(belowCut.bills)} belonging to
+                parties below the top twelve by value
+              </>
+            )}
+            {loose.bills > 0 && (
+              <>
+                {belowCut.bills > 0 ? ', and ' : ' — '}
+                <span className="text-fog-100">{inr(loose.outstanding)}</span> on {num(loose.bills)} whose party raised
+                no voucher in the register period, so there is no activity to compare it against (
+                {loose.parties.slice(0, 3).join(', ')}
+                {loose.parties.length > 3 ? ` and ${num(loose.parties.length - 3)} more` : ''})
+              </>
+            )}
+            .
           </p>
         )}
       </Panel>

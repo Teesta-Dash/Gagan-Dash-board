@@ -30,6 +30,14 @@ describe('party table', () => {
     );
   });
 
+  it('counts the open bills it attached to each party', () => {
+    const bills = parseBills(read('bills-payable.csv'), 'payable').filter((b) => b.isTrade);
+    const t = partyTable(bills.map((b) => txn(b.party, 100)), bills);
+    expect(t.rows.reduce((a, r) => a + r.openBills, 0)).toBe(bills.length);
+    const satyam = t.rows.find((r) => r.party.includes('SATYAM'));
+    expect(satyam!.openBills).toBe(bills.filter((b) => b.party === satyam!.party).length);
+  });
+
   it('reports no unmatched bills when every party is in the register', () => {
     const bills = parseBills(read('bills-payable.csv'), 'payable').filter((b) => b.isTrade);
     const t = partyTable(bills.map((b) => txn(b.party, 100)), bills);

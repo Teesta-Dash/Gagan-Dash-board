@@ -8,6 +8,8 @@ export interface PartyRow {
   rate: number | null;
   invoices: number;
   outstanding: number;
+  /** How many open bills were attached to this party. */
+  openBills: number;
   overdue: number | null;
   share: number;
 }
@@ -38,7 +40,7 @@ export function partyTable(txns: Txn[], bills: BillRow[]): PartyTable {
   for (const t of txns) {
     const e =
       by.get(t.party) ??
-      { party: t.party, qty: 0, value: 0, rate: null, invoices: 0, outstanding: 0, overdue: null, share: 0 };
+      { party: t.party, qty: 0, value: 0, rate: null, invoices: 0, outstanding: 0, openBills: 0, overdue: null, share: 0 };
     e.qty += t.qty;
     e.value += t.basic;
     e.invoices += 1;
@@ -57,6 +59,7 @@ export function partyTable(txns: Txn[], bills: BillRow[]): PartyTable {
       continue;
     }
     hit.outstanding += b.amount;
+    hit.openBills += 1;
     hit.overdue = Math.max(hit.overdue ?? 0, b.overdueDays);
   }
 
