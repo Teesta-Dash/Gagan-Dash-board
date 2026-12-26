@@ -7,7 +7,7 @@ import { inr, inrCompact, mt, num, pct } from '../lib/format';
 import { C } from '../lib/palette';
 import type { BillRow } from '../lib/outstandings';
 import { nonTradeByType } from '../lib/outstandings';
-import type { Txn } from '../lib/types';
+import { partyTable, type PartyRow } from '../lib/parties';
 import type { ViewProps } from './helpers';
 
 const BUCKET_LABEL: Record<string, string> = {
@@ -49,41 +49,6 @@ function billColumns(showBucket: boolean): Column<BillRow>[] {
   return cols;
 }
 
-interface PartyRow {
-  party: string;
-  qty: number;
-  value: number;
-  rate: number | null;
-  invoices: number;
-  outstanding: number;
-  overdue: number | null;
-  share: number;
-}
-
-function partyRows(txns: Txn[], bills: BillRow[]): PartyRow[] {
-  const by = new Map<string, PartyRow>();
-  for (const t of txns) {
-    const e = by.get(t.party) ?? { party: t.party, qty: 0, value: 0, rate: null, invoices: 0, outstanding: 0, overdue: null, share: 0 };
-    e.qty += t.qty;
-    e.value += t.basic;
-    e.invoices += 1;
-    by.set(t.party, e);
-  }
-  const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
-  for (const b of bills) {
-    if (!b.isTrade) continue;
-    let hit = [...by.values()].find((p) => norm(p.party) === norm(b.party));
-    if (!hit) hit = [...by.values()].find((p) => norm(p.party).includes(norm(b.party)) || norm(b.party).includes(norm(p.party)));
-    if (!hit) continue;
-    hit.outstanding += b.amount;
-    hit.overdue = Math.max(hit.overdue ?? 0, b.overdueDays);
-  }
-  const total = [...by.values()].reduce((a, p) => a + p.value, 0);
-  return [...by.values()]
-    .map((p) => ({ ...p, rate: p.qty > 0 ? p.value / p.qty : null, share: total ? p.value / total : 0 }))
-    .sort((a, b) => b.value - a.value);
-}
-
 export function Parties({ data }: ViewProps) {
   const [side, setSide] = useState<'sales' | 'purchases'>('sales');
   const [bucket, setBucket] = useState<'all' | 'lab-acid' | 'other-raw' | 'unclassified'>('all');
@@ -100,7 +65,12 @@ export function Parties({ data }: ViewProps) {
     ...nonTradeByType(payable).map((r) => ({ ...r, side: 'Payable' })),
   ];
 
-  const parties = partyRows(side === 'sales' ? data.sales : data.purchases, side === 'sales' ? tradeIn : tradeOut).slice(0, 12);
+  const table = partyTable(side === 'sales' ? data.sales : data.purchases, side === 'sales' ? tradeIn : tradeOut);
+  const parties = table.rows.slice(0, 12);
+  const loose = table.unmatched;
+  const bucketTotals = (['lab-acid', 'other-raw', 'other', 'unclassified'] as const)
+    .map((k) => ({ k, bills: tradeOut.filter((b) => b.bucket === k), total: sum(tradeOut.filter((b) => b.bucket === k)) }))
+    .filter((x) => x.bills.length > 0);
 
   const partyCols: Column<PartyRow>[] = [
     { key: 'party', label: 'Party', sort: (r) => r.party, render: (r) => <span className="text-fog-100">{r.party}</span> },
@@ -139,10 +109,10 @@ export function Parties({ data }: ViewProps) {
       <Panel>
         <PanelHeader
           title="Debtors"
-          subtitle="Tally Bills Receivable, Sales vouchers only. Taxable + GST is the invoice; Outstanding is what is still due."
+          subtitle="Tally Bills Receivable, Sales vouchers only. Taxable + GST is the register's own invoice total; Outstanding is what is still due. All open bills, whatever period is selected above."
           right={<span className="text-xs text-fog-500">{inr(sum(tradeIn))}</span>}
         />
-        <DataTable rows={tradeIn} columns={billColumns(false)} rowKey={(r) => `${r.ref}-${r.party}-${r.amount}`}
+        <DataTable rows={tradeIn} columns={billColumns(false)} rowKey={(r) => `${r.ref}-${r.party}-${r.amount}-${r.date}`}
           search={(r) => `${r.party} ${r.ref}`} searchPlaceholder="Search party or bill…" pageSize={12}
           exportName="debtors" initialSort={{ key: 'amount', dir: 'desc' }} />
       </Panel>
@@ -150,7 +120,7 @@ export function Parties({ data }: ViewProps) {
       <Panel delay={0.05}>
         <PanelHeader
           title="Creditors"
-          subtitle="Tally Bills Payable, Purchase vouchers only, grouped by what each supplier actually invoiced."
+          subtitle="Tally Bills Payable, Purchase vouchers only, grouped by what each supplier actually invoiced. All open bills, whatever period is selected above."
           right={
             <Segmented
               value={bucket}
@@ -164,15 +134,27 @@ export function Parties({ data }: ViewProps) {
             />
           }
         />
-        <DataTable rows={creditors} columns={billColumns(true)} rowKey={(r) => `${r.ref}-${r.party}-${r.amount}`}
+        <DataTable rows={creditors} columns={billColumns(true)} rowKey={(r) => `${r.ref}-${r.party}-${r.amount}-${r.date}`}
           search={(r) => `${r.party} ${r.ref}`} searchPlaceholder="Search supplier or bill…" pageSize={12}
           exportName="creditors" initialSort={{ key: 'amount', dir: 'desc' }} />
+        <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 border-t border-fog-800 pt-2 text-xs text-fog-400">
+          {bucketTotals.map((x) => (
+            <span key={x.k}>
+              {BUCKET_LABEL[x.k]}: <span className="text-fog-100">{inr(x.total)}</span>{' '}
+              <span className="text-fog-600">({x.bills.length})</span>
+            </span>
+          ))}
+          <span className="ml-auto">
+            Total: <span className="text-fog-100">{inr(sum(tradeOut))}</span>{' '}
+            <span className="text-fog-600">({tradeOut.length} bills)</span>
+          </span>
+        </div>
       </Panel>
 
       <Panel delay={0.1}>
         <PanelHeader
           title="Party comparison"
-          subtitle="Top parties by value, with the rate achieved and what is still owed."
+          subtitle="Top parties by value over the whole register period (Jul–Dec), with the rate achieved and what is still owed."
           right={
             <Segmented
               value={side}
@@ -186,12 +168,20 @@ export function Parties({ data }: ViewProps) {
         />
         <DataTable rows={parties} columns={partyCols} rowKey={(r) => r.party} pageSize={12}
           exportName={`parties-${side}`} initialSort={{ key: 'value', dir: 'desc' }} />
+        {loose.bills > 0 && (
+          <p className="mt-2 border-t border-fog-800 pt-2 text-xs text-fog-400">
+            Not in this table: <span className="text-fog-100">{inr(loose.outstanding)}</span> outstanding on{' '}
+            {num(loose.bills)} {loose.bills === 1 ? 'bill' : 'bills'} whose party raised no voucher in the register
+            period, so there is no activity to compare it against — {loose.parties.slice(0, 3).join(', ')}
+            {loose.parties.length > 3 ? ` and ${num(loose.parties.length - 3)} more` : ''}.
+          </p>
+        )}
       </Panel>
 
       <Panel delay={0.15}>
         <PanelHeader
           title="Open references that are not trade bills"
-          subtitle="Payments, receipts and journals that were never knocked off against the bill they settle."
+          subtitle="Open references that are not Sales or Purchase vouchers: payments, receipts, journals, debit and credit notes never knocked off against the bill they settle."
         />
         <DataTable
           rows={nonTrade}

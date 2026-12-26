@@ -65,11 +65,14 @@ function sheetRows(wb, name) {
 }
 
 /** A voucher row's column offset: 1 when this row carries a Voucher Type column. */
-const offsetOf = (r) => (typeof r[3] === 'string' && VOUCHER_TYPES.has(r[3].trim()) ? 1 : 0);
+const rowHasType = (r) => typeof r[3] === 'string' && VOUCHER_TYPES.has(r[3].trim());
+/** A voucher row's shift relative to the sheet's own header, which may itself carry
+ *  a Voucher Type column. Negative when the header has it and the row does not. */
+const offsetOf = (r, headerHasType = false) => (rowHasType(r) ? 1 : 0) - (headerHasType ? 1 : 0);
 
 /* ------------------------------------------------------------------ registers */
 
-function register(rows, kind) {
+export function register(rows, kind) {
   const period = String(rows[5]?.[0] ?? '').trim();
   const header = rows[6].map((c) => (c === null ? '' : String(c).trim()));
   const hasType = header.some((h) => h.toLowerCase() === 'voucher type');
@@ -83,6 +86,13 @@ function register(rows, kind) {
     ? header
     : [...header.slice(0, base), 'Voucher Type', ...header.slice(base)];
   const width = emitted.length;
+  /* Where Voucher Type sits in the emitted row, and how an emitted column maps back
+     to the source. When the source header already carries Voucher Type the two line
+     up one-to-one; otherwise everything from Voucher No. on is one to the left. */
+  const typeCol = hasType ? col('Voucher Type') : base;
+  const srcOf = (c) => (hasType ? c : c < base ? c : c - 1);
+  const srcQty = col('Quantity');
+  const emittedQty = hasType || srcQty < base ? srcQty : srcQty + 1;
 
   const iGross = col('Gross Total');
   const out = [];
@@ -99,7 +109,7 @@ function register(rows, kind) {
     if (label.toLowerCase().startsWith('grand total')) break;
 
     if (isDate(r[0])) {
-      const off = offsetOf(r);
+      const off = offsetOf(r, hasType);
       const vno = String(r[base + off] ?? '').trim();
       /* Voucher numbers are not unique on their own — '21', '30', '36', '44' and '48'
          are each used by both SHREE SHYAM and NAINA ENTERPRISES on different dates.
@@ -115,10 +125,10 @@ function register(rows, kind) {
 
       const cells = [];
       for (let c = 0; c < width; c++) {
-        if (c === base) { cells.push(kind === 'sales' ? 'Sales' : 'Purchase'); continue; }
-        const src = c < base ? c : c - 1;
+        if (c === typeCol) { cells.push(kind === 'sales' ? 'Sales' : 'Purchase'); continue; }
+        const src = srcOf(c);
         const v = r[src + off];
-        if (c === col('Quantity') + (c > base ? 1 : 0)) cells.push(qty(v));
+        if (c === emittedQty) cells.push(qty(v));
         else if (typeof v === 'number') cells.push(c >= base ? money(v) : String(v));
         else cells.push(isDate(v) ? fmtDate(v) : v ?? '');
       }
@@ -225,48 +235,59 @@ function bills(rows, title) {
 
 /* ---------------------------------------------------------------- main */
 
-const src = process.argv[2];
-if (!src) { console.error('usage: node scripts/import-tally.mjs <workbook.xlsx>'); process.exit(1); }
-const wb = XLSX.read(readFileSync(src), { type: 'buffer', cellDates: false });
-mkdirSync(OUT, { recursive: true });
+/* Run only as a script; the test suite imports `register` directly. */
+if (process.argv[1] && process.argv[1].endsWith('import-tally.mjs')) {
+  const src = process.argv[2];
+  if (!src) { console.error('usage: node scripts/import-tally.mjs <workbook.xlsx>'); process.exit(1); }
+  const wb = XLSX.read(readFileSync(src), { type: 'buffer', cellDates: false });
+  mkdirSync(OUT, { recursive: true });
 
-const sales = register(sheetRows(wb, 'Sales Register'), 'sales');
-const purch = register(sheetRows(wb, 'Purchase Register'), 'purchase');
-writeFileSync(join(OUT, 'sales-register.csv'), sales.csv);
-writeFileSync(join(OUT, 'purchase-register.csv'), purch.csv);
-console.log(`sales-register.csv    ${sales.vouchers} vouchers, gross ${sales.grossTotal.toFixed(2)}, to ${sales.lastDate}`);
-console.log(`purchase-register.csv ${purch.vouchers} vouchers, gross ${purch.grossTotal.toFixed(2)}, to ${purch.lastDate}`);
+  const sales = register(sheetRows(wb, 'Sales Register'), 'sales');
+  const purch = register(sheetRows(wb, 'Purchase Register'), 'purchase');
 
-const stock = [
-  ['LABSA', 'monthly-labsa.csv', 'LABSA 90% /SULPHONIC ACID'],
-  ['LAB', 'monthly-lab.csv', 'LAB (linear alkaline benzene)'],
-  ['Sulphric Acid-98%', 'monthly-acid98.csv', 'SULPHURIC ACID 98%'],
-  ['Sulphric Acid-75-98%', 'monthly-acid7598.csv', 'Sulphuric Acid 75-98%'],
-];
-for (const [sheet, file, name] of stock) {
-  writeFileSync(join(OUT, file), monthly(sheetRows(wb, sheet), name));
-  console.log(`${file} written`);
+  const stock = [
+    ['LABSA', 'monthly-labsa.csv', 'LABSA 90% /SULPHONIC ACID'],
+    ['LAB', 'monthly-lab.csv', 'LAB (linear alkaline benzene)'],
+    ['Sulphric Acid-98%', 'monthly-acid98.csv', 'SULPHURIC ACID 98%'],
+    ['Sulphric Acid-75-98%', 'monthly-acid7598.csv', 'Sulphuric Acid 75-98%'],
+  ];
+  const stockCsv = stock.map(([sheet, file, name]) => [file, monthly(sheetRows(wb, sheet), name)]);
+
+  const br = bills(sheetRows(wb, 'BR'), 'Bills Receivable');
+  const bp = bills(sheetRows(wb, 'BP'), 'Bills Payable');
+  const trade = (b, t) => b.rows.filter((r) => r.type === t);
+  const sum = (rs) => rs.reduce((a, r) => a + r.amount, 0);
+  const brSales = trade(br, 'Sales');
+  const bpBuy = trade(bp, 'Purchase');
+
+  /* Control totals run BEFORE anything is written. A mismatch means the export changed
+     shape again, and half-converted CSVs left in public/uploads/tally would be picked
+     up by the next build as if they were good. */
+  let failed = 0;
+  const check = (what, got, want) => {
+    if (Math.abs(got - want) > 0.005) {
+      console.error(`CONTROL TOTAL FAILED: ${what} got ${got.toFixed(2)}, expected ${want.toFixed(2)}`);
+      failed++;
+    } else console.log(`ok  ${what} = ${got.toFixed(2)}`);
+  };
+  check('sales register gross', sales.grossTotal, 911106539.8);
+  check('trade receivables', sum(brSales), 160080397.96);
+  check('trade payables', sum(bpBuy), 175588175.8);
+  if (failed) {
+    console.error(`\n${failed} control total(s) failed — nothing written. Check the export's shape before retrying.`);
+    process.exit(1);
+  }
+
+  writeFileSync(join(OUT, 'sales-register.csv'), sales.csv);
+  writeFileSync(join(OUT, 'purchase-register.csv'), purch.csv);
+  console.log(`sales-register.csv    ${sales.vouchers} vouchers, gross ${sales.grossTotal.toFixed(2)}, to ${sales.lastDate}`);
+  console.log(`purchase-register.csv ${purch.vouchers} vouchers, gross ${purch.grossTotal.toFixed(2)}, to ${purch.lastDate}`);
+  for (const [file, csv] of stockCsv) {
+    writeFileSync(join(OUT, file), csv);
+    console.log(`${file} written`);
+  }
+  writeFileSync(join(OUT, 'bills-receivable.csv'), br.csv);
+  writeFileSync(join(OUT, 'bills-payable.csv'), bp.csv);
+  console.log(`bills-receivable.csv  ${br.count} bills; trade ${brSales.length} = ${sum(brSales).toFixed(2)}`);
+  console.log(`bills-payable.csv     ${bp.count} bills; trade ${bpBuy.length} = ${sum(bpBuy).toFixed(2)}`);
 }
-
-const br = bills(sheetRows(wb, 'BR'), 'Bills Receivable');
-const bp = bills(sheetRows(wb, 'BP'), 'Bills Payable');
-writeFileSync(join(OUT, 'bills-receivable.csv'), br.csv);
-writeFileSync(join(OUT, 'bills-payable.csv'), bp.csv);
-
-const trade = (b, t) => b.rows.filter((r) => r.type === t);
-const sum = (rs) => rs.reduce((a, r) => a + r.amount, 0);
-const brSales = trade(br, 'Sales');
-const bpBuy = trade(bp, 'Purchase');
-console.log(`bills-receivable.csv  ${br.count} bills; trade ${brSales.length} = ${sum(brSales).toFixed(2)}`);
-console.log(`bills-payable.csv     ${bp.count} bills; trade ${bpBuy.length} = ${sum(bpBuy).toFixed(2)}`);
-
-/* control totals — a mismatch means the export changed shape again */
-const check = (what, got, want) => {
-  if (Math.abs(got - want) > 0.005) {
-    console.error(`CONTROL TOTAL FAILED: ${what} got ${got.toFixed(2)}, expected ${want.toFixed(2)}`);
-    process.exitCode = 1;
-  } else console.log(`ok  ${what} = ${got.toFixed(2)}`);
-};
-check('sales register gross', sales.grossTotal, 911106539.8);
-check('trade receivables', sum(brSales), 160080397.96);
-check('trade payables', sum(bpBuy), 175588175.8);

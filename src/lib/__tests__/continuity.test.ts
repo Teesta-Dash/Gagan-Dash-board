@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { continuity } from '../analytics';
+import { continuity, periodTotals } from '../analytics';
 import { parseTallyMonthly } from '../tally';
 
 const dir = join(process.cwd(), 'public', 'uploads', 'tally');
@@ -13,6 +13,34 @@ const parsed = () =>
     acid98: read('monthly-acid98.csv'),
     acid7598: read('monthly-acid7598.csv'),
   });
+
+const labsaRows = () => {
+  const p = parsed();
+  return continuity(p.monthly.labsa, p.opening.labsa.qty);
+};
+
+describe('period totals', () => {
+  it('closes the period where the last month closes, from the period opening', () => {
+    const rows = labsaRows();
+    const p = periodTotals(rows);
+    expect(p).not.toBeNull();
+    expect(p!.openQty).toBeCloseTo(rows[0].openQty, 3);
+    expect(p!.closeQty).toBeCloseTo(rows[rows.length - 1].closeQty, 3);
+    expect(p!.inQty).toBeCloseTo(rows.reduce((a, r) => a + r.inQty, 0), 3);
+    expect(p!.outQty).toBeCloseTo(rows.reduce((a, r) => a + r.outQty, 0), 3);
+  });
+
+  it('ties for the period as a whole, negative closing and all', () => {
+    const p = periodTotals(labsaRows())!;
+    expect(p.closeQty).toBeCloseTo(-912.761, 3);
+    expect(p.openQty + p.inQty - p.outQty).toBeCloseTo(p.closeQty, 3);
+    expect(p.breaks).toBe(false);
+  });
+
+  it('has nothing to report for an item with no months', () => {
+    expect(periodTotals([])).toBeNull();
+  });
+});
 
 describe('stock continuity', () => {
   it('ties opening + inwards - outwards to closing for every month', () => {

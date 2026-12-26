@@ -35,7 +35,10 @@ describe('buildTally carries the outstandings through', () => {
 
   it('attaches the invoice tax split to the bills that have one', () => {
     const split = tally().bills.receivable.filter((b) => b.isTrade && b.taxable !== null);
-    expect(split).toHaveLength(59);
+    // 70 trade bills: 57 tie to a voucher in the register. 11 predate the export;
+    // 0344 names another party's voucher and 0351 outstands more than its gross.
+    expect(split).toHaveLength(57);
+    expect(split.every((b) => b.amount <= (b.invoiceTotal ?? 0) + 1)).toBe(true);
   });
 
   it('survives a malformed supplier-buckets override file', () => {

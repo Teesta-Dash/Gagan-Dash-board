@@ -171,3 +171,32 @@ export function continuity(rows: TallyMonthRow[], opening: number): ContinuityRo
   }
   return out;
 }
+
+export interface PeriodTotals {
+  openQty: number;
+  inQty: number;
+  outQty: number;
+  closeQty: number;
+  closeValue: number;
+  breaks: boolean;
+}
+
+/**
+ * The same walk for the period as a whole: the opening the period started on, every
+ * inward and outward since, and the closing the last month reached.
+ */
+export function periodTotals(rows: ContinuityRow[]): PeriodTotals | null {
+  if (rows.length === 0) return null;
+  const last = rows[rows.length - 1];
+  const openQty = rows[0].openQty;
+  const inQty = rows.reduce((a, r) => a + r.inQty, 0);
+  const outQty = rows.reduce((a, r) => a + r.outQty, 0);
+  return {
+    openQty,
+    inQty,
+    outQty,
+    closeQty: last.closeQty,
+    closeValue: last.closeValue,
+    breaks: Math.abs(openQty + inQty - outQty - last.closeQty) > 0.002,
+  };
+}

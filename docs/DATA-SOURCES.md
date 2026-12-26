@@ -92,13 +92,35 @@ vouchers as payable; everything else is listed in "Open references that are not 
 bills" rather than dropped. On All Items Tally reports ≈₹22.2 Cr receivable and ≈₹20.6 Cr
 payable; ₹9.16 Cr of that is unadjusted references.
 
-**Taxable + GST = Invoice total**, not the outstanding. Taxable sums `SALES LABSA`,
-`SULPHURIC ACID 75-98%`, `Carriage Outward-LABSA GST` and `Insurance Outward`; GST sums
-every `OUTPUT …` column. On the purchase side, GST is the `Input Tax Credit` columns.
-Eleven debtor bills predate the export (FY 24-25 and 25-26 references from BASANT AGRO,
-SELZER, CLASSIC, HIMANI, LOTUS and KHURANA) and show `—` rather than a derived figure.
-Of the 59 that do split, 48 are fully open and 11 are part-paid, with ₹1.51 Cr already
-received against them — so for those, outstanding is below the invoice total.
+**Taxable + GST = Invoice total**, not the outstanding. The invoice total is the
+register's own `Gross Total` for the voucher — Tally's figure, not a sum of my own — so
+"Taxable + GST = Total" is a check that can fail, and does not hold by definition.
+Taxable sums `SALES LABSA`, `SULPHURIC ACID 75-98%`, `Carriage Outward-LABSA GST` and
+`Insurance Outward`; GST sums every `OUTPUT …` column. On the purchase side, GST is the
+`Input Tax Credit` columns, matched allowing for the doubled spaces Tally writes into
+some headers (`Input  Tax Credit -> SGST`) — matching the literal text dropped SGST on
+every intra-state purchase and understated creditor GST by ₹97.9 L.
+
+A bill is split only when exactly one voucher **on its own side of the ledger** carries
+its reference, that voucher was raised on the same party, its taxable and tax add up to
+Tally's gross, and that gross is at least the outstanding. References are not unique:
+purchase bill `139` (MAHAVIR ELECTRIC & HARDWARE, ₹1,515) shares its number with a
+₹69.4 L LAB invoice to SHREE SHYAM. A bill that fails any of these shows `—`.
+
+Of the 70 trade debtor bills, 57 split. Eleven predate the export (FY 24-25 and 25-26
+references from BASANT AGRO, SELZER, CLASSIC, HIMANI and LOTUS); `GAGAN/26-27/0344` is
+on KHURANA CHEMICALS while voucher 0344 is on SHANTI CHEMIOCALS-JIND; `GAGAN/26-27/0351`
+outstands ₹8.75 L against a ₹3.56 L voucher, so the reference covers more than that
+invoice. Of the 57, 11 are part-paid with ₹1.51 Cr already received, so for those the
+outstanding is below the invoice total.
+
+Six sales vouchers (`0230`, `0233`, `0271`, `0272`, `0322`, `0324`) carry a value in the
+trailing duplicate `OUTPUT TAX  IGST 5%` column that Tally excludes from its own Gross
+Total, so taxable + GST runs ₹33k–41k above the gross. **I could not determine why**;
+none is currently an open bill, and they are counted as not footing rather than split.
+`APCe Chemicals` bills (6, ₹39.1 L) match vouchers on `APCe Constructive Engineering` —
+plausibly one business under two ledgers, but unconfirmed, so they show `—`. Someone
+with Tally open should settle these seven.
 
 **Creditor groups.** A supplier is classified by what they actually invoiced, not by
 name: `lab-acid` when their value in the LAB and acid ledgers is at least their value in
@@ -106,6 +128,16 @@ the others, `other-raw` when it is less, `unclassified` when they have no vouche
 register at all. 65 bills (₹16.01 Cr) are LAB & acid, 4 (₹1.93 L) other raw materials,
 and 22 (₹1.53 Cr) unclassified — mostly engineering and hardware suppliers with 2024-25
 bills. Override any of them in `supplier-buckets.json`, keyed by exact party name.
+
+**Party comparison** aggregates the register, so a party with no voucher in Jul–Dec has
+no row to hang its bills on. Those bills are not dropped: the count, total and party
+names appear beneath the table (suppliers 22 bills / ₹1.53 Cr, customers 9 / ₹12.98 L).
+
+**Opening and closing** walks opening + inwards − outwards against the closing in the
+same Tally row, which tests the register's internal continuity — not agreement with a
+second, independent reading. Only LABSA's closing was transcribed off the live Stock
+Summary (−912.761 MT at 26-Dec-26); the other three say so rather than comparing a file
+with itself and calling the zero difference a check.
 
 ## Pricing
 

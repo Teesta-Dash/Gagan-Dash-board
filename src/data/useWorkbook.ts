@@ -48,7 +48,7 @@ const EMPTY_TALLY: TallyData = {
   purchases: [],
   monthly: { labsa: [], lab: [], acid98: [], acid7598: [] },
   opening: { labsa: { qty: 0, value: 0 }, lab: { qty: 0, value: 0 }, acid98: { qty: 0, value: 0 }, acid7598: { qty: 0, value: 0 } },
-  bills: { receivable: [], payable: [] },
+  bills: { receivable: [], payable: [], unfooted: 0 },
 };
 
 async function loadTally(): Promise<TallyData | null> {

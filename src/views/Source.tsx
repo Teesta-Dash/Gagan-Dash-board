@@ -5,7 +5,16 @@ import { DataTable } from '../components/DataTable';
 import { bytes, fmtDate, inr, monthLabel, mt, num } from '../lib/format';
 import { C } from '../lib/palette';
 import { TALLY_SHEET_URL } from '../data/useWorkbook';
-import { continuity, type ContinuityRow } from '../lib/analytics';
+import { continuity, periodTotals, type ContinuityRow } from '../lib/analytics';
+
+/**
+ * Closings read off the live Tally Stock Summary, as a second pair of eyes on the
+ * CSV. Only LABSA was transcribed on 26-Dec-26; the rest are left undefined rather
+ * than re-reading the same file and calling the zero difference a check.
+ */
+const TRANSCRIBED: Partial<Record<'labsa' | 'lab' | 'acid98' | 'acid7598', number>> = {
+  labsa: -912.761,
+};
 import type { ViewProps } from './helpers';
 
 export function Source({ data, onUpload }: ViewProps & { onUpload: (file: File) => void }) {
@@ -175,8 +184,8 @@ export function Source({ data, onUpload }: ViewProps & { onUpload: (file: File) 
 
       <Panel delay={0.21}>
         <PanelHeader
-          title="Opening and closing against Tally"
-          subtitle="Every month walked through: opening + inwards − outwards should equal closing. Opening is Tally's own opening for the period; each later month opens at the previous close."
+          title="Opening and closing, month by month"
+          subtitle="Every month walked through: opening + inwards − outwards against the closing in the same Tally row. This tests the register's own continuity, not agreement with a second reading — where a figure was transcribed off the Tally screen it is named beneath the table."
         />
         <div className="flex flex-col gap-5 px-1 pb-1">
           {([
@@ -187,6 +196,7 @@ export function Source({ data, onUpload }: ViewProps & { onUpload: (file: File) 
           ] as const).map(([key, title]) => {
             const rows = continuity(data.tally.monthly[key], data.tally.opening[key].qty);
             const last = rows[rows.length - 1];
+            const period = periodTotals(rows);
             return (
               <div key={key} className="flex flex-col gap-2">
                 <p className="flex items-center gap-2 text-xs font-medium text-fog-100">
@@ -196,7 +206,11 @@ export function Source({ data, onUpload }: ViewProps & { onUpload: (file: File) 
                       closing {mt(last.closeQty, 3)} · {inr(last.closeValue)}
                     </span>
                   )}
-                  {rows.some((r) => r.breaks) ? <Badge tone="rose">continuity breaks</Badge> : <Badge tone="emerald">ties</Badge>}
+                  {rows.some((r) => r.breaks) ? (
+                    <Badge tone="rose">continuity breaks</Badge>
+                  ) : (
+                    <Badge tone="emerald">continuity holds</Badge>
+                  )}
                 </p>
                 <DataTable
                   rows={rows}
@@ -214,6 +228,30 @@ export function Source({ data, onUpload }: ViewProps & { onUpload: (file: File) 
                   exportName={`continuity-${key}`}
                   initialSort={{ key: 'month', dir: 'asc' }}
                 />
+                {period && (
+                  <p className="tabular flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-fog-800 pt-2 font-mono text-[11px] text-fog-400">
+                    <span>
+                      Period: opening <span className="text-fog-100">{mt(period.openQty, 3)}</span> + inwards{' '}
+                      <span className="text-fog-100">{mt(period.inQty, 3)}</span> − outwards{' '}
+                      <span className="text-fog-100">{mt(period.outQty, 3)}</span> = closing{' '}
+                      <span className={period.closeQty < 0 ? 'text-due' : 'text-fog-100'}>{mt(period.closeQty, 3)}</span>
+                    </span>
+                    <span className="text-fog-600">{period.breaks ? 'does not tie' : 'ties'}</span>
+                    <span className="ml-auto">
+                      {TRANSCRIBED[key] === undefined ? (
+                        <span className="text-fog-600">Tally closing not transcribed</span>
+                      ) : (
+                        <>
+                          Tally screen 26-Dec-26:{' '}
+                          <span className="text-fog-100">{mt(TRANSCRIBED[key]!, 3)}</span>{' '}
+                          <span className={Math.abs(TRANSCRIBED[key]! - period.closeQty) > 0.002 ? 'text-due' : 'text-fog-600'}>
+                            (difference {mt(TRANSCRIBED[key]! - period.closeQty, 3)})
+                          </span>
+                        </>
+                      )}
+                    </span>
+                  </p>
+                )}
               </div>
             );
           })}

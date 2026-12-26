@@ -2,7 +2,7 @@
    and the four monthly stock summaries). Everything here is parsed from the CSV tabs. */
 import type { MonthKey, RegisterId, Txn } from './types';
 import { parseCsv } from './csv';
-import { applyTaxSplit, invoiceTaxIndex, parseBills, type BillRow, type Bucket } from './outstandings';
+import { applyTaxSplit, footingBreaks, invoiceTaxIndex, parseBills, type BillRow, type Bucket } from './outstandings';
 import { applyBuckets, bucketFromRegister } from './supplierBuckets';
 
 export interface TallyMonthRow {
@@ -26,6 +26,8 @@ export interface TallyMonthly {
 export interface TallyBills {
   receivable: BillRow[];
   payable: BillRow[];
+  /** Register vouchers whose taxable + GST does not add up to Tally's own gross. */
+  unfooted: number;
 }
 
 export interface TallyData {
@@ -507,7 +509,7 @@ export function buildTally(texts: {
     purchases,
     monthly: monthly.monthly,
     opening: monthly.opening,
-    bills: { receivable, payable },
+    bills: { receivable, payable, unfooted: footingBreaks(taxIndex).length },
   };
 }
 

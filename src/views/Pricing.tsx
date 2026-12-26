@@ -108,7 +108,7 @@ export function Pricing({ data }: ViewProps) {
       <Panel>
         <PanelHeader
           title="Sales price movement"
-          subtitle="Bars: tonnes dispatched. Line: average rate that month (Tally monthly summary value ÷ tonnes)."
+          subtitle="Bars: tonnes dispatched. Line: average rate that month (Tally monthly summary value ÷ tonnes). Every month of the register period, whatever period is selected above."
           right={
             <Legend
               items={[
@@ -137,7 +137,7 @@ export function Pricing({ data }: ViewProps) {
       <Panel delay={0.05}>
         <PanelHeader
           title="Purchase price movement"
-          subtitle="Bars: tonnes received. Line: average rate that month."
+          subtitle="Bars: tonnes received. Line: average rate that month. Every month of the register period, whatever period is selected above."
           right={
             <Legend
               items={[
