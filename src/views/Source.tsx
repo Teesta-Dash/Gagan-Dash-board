@@ -2,9 +2,10 @@ import { useRef, useState } from 'react';
 import { CheckCircle2, FileSpreadsheet, Upload, AlertTriangle, Info, Link2 } from 'lucide-react';
 import { Panel, PanelHeader, Badge, Callout } from '../components/ui';
 import { DataTable } from '../components/DataTable';
-import { bytes, fmtDate, monthLabel, num } from '../lib/format';
+import { bytes, fmtDate, inr, monthLabel, mt, num } from '../lib/format';
 import { C } from '../lib/palette';
 import { TALLY_SHEET_URL } from '../data/useWorkbook';
+import { continuity, type ContinuityRow } from '../lib/analytics';
 import type { ViewProps } from './helpers';
 
 export function Source({ data, onUpload }: ViewProps & { onUpload: (file: File) => void }) {
@@ -171,6 +172,60 @@ export function Source({ data, onUpload }: ViewProps & { onUpload: (file: File) 
         </div>
       </Panel>
 
+
+      <Panel delay={0.21}>
+        <PanelHeader
+          title="Opening and closing against Tally"
+          subtitle="Every month walked through: opening + inwards − outwards should equal closing. Opening is Tally's own opening for the period; each later month opens at the previous close."
+        />
+        <div className="flex flex-col gap-5 px-1 pb-1">
+          {([
+            ['labsa', 'LABSA 90% /SULPHONIC ACID'],
+            ['lab', 'LAB (linear alkaline benzene)'],
+            ['acid98', 'SULPHURIC ACID 98%'],
+            ['acid7598', 'Sulphuric Acid 75-98%'],
+          ] as const).map(([key, title]) => {
+            const rows = continuity(data.tally.monthly[key], data.tally.opening[key].qty);
+            const last = rows[rows.length - 1];
+            return (
+              <div key={key} className="flex flex-col gap-2">
+                <p className="flex items-center gap-2 text-xs font-medium text-fog-100">
+                  {title}
+                  {last && (
+                    <span className="font-mono text-[10.5px] text-fog-500">
+                      closing {mt(last.closeQty, 3)} · {inr(last.closeValue)}
+                    </span>
+                  )}
+                  {rows.some((r) => r.breaks) ? <Badge tone="rose">continuity breaks</Badge> : <Badge tone="emerald">ties</Badge>}
+                </p>
+                <DataTable
+                  rows={rows}
+                  columns={[
+                    { key: 'month', label: 'Month', sort: (r: ContinuityRow) => r.month, render: (r: ContinuityRow) => monthLabel(r.month, 'long') },
+                    { key: 'open', label: 'Opening', align: 'right' as const, sort: (r: ContinuityRow) => r.openQty, render: (r: ContinuityRow) => mt(r.openQty, 3) },
+                    { key: 'in', label: 'Inwards', align: 'right' as const, sort: (r: ContinuityRow) => r.inQty, render: (r: ContinuityRow) => (r.inQty ? mt(r.inQty, 3) : <span className="text-fog-700">—</span>) },
+                    { key: 'out', label: 'Outwards', align: 'right' as const, sort: (r: ContinuityRow) => r.outQty, render: (r: ContinuityRow) => (r.outQty ? mt(r.outQty, 3) : <span className="text-fog-700">—</span>) },
+                    { key: 'close', label: 'Closing', align: 'right' as const, sort: (r: ContinuityRow) => r.closeQty, render: (r: ContinuityRow) => <span className={r.closeQty < 0 ? 'text-due' : undefined}>{mt(r.closeQty, 3)}</span> },
+                    { key: 'value', label: 'Closing value', align: 'right' as const, sort: (r: ContinuityRow) => r.closeValue, render: (r: ContinuityRow) => <span className={r.closeValue < 0 ? 'text-due' : undefined}>{inr(r.closeValue)}</span> },
+                    { key: 'check', label: 'Check', align: 'right' as const, sort: (r: ContinuityRow) => (r.breaks ? 1 : 0), render: (r: ContinuityRow) => (r.breaks ? <span className="text-due">off by {mt(r.expectedQty - r.closeQty, 3)}</span> : <span className="text-fog-700">ok</span>) },
+                  ]}
+                  rowKey={(r: ContinuityRow) => `${key}-${r.month}`}
+                  pageSize={13}
+                  exportName={`continuity-${key}`}
+                  initialSort={{ key: 'month', dir: 'asc' }}
+                />
+              </div>
+            );
+          })}
+        </div>
+        <div className="px-1 pt-3">
+          <Callout tone="warn" title="December is not a closed month">
+            LABSA closes December at −912.761 MT because the stock journal that converts LAB into LABSA is posted on
+            the last day of the month and has not been entered yet. LAB and acid 98% are overstated by the quantities
+            that journal will consume. The arithmetic above still ties — the entry is simply missing.
+          </Callout>
+        </div>
+      </Panel>
       <Panel delay={0.24}>
         <PanelHeader title="Not checked against Tally" subtitle="No Tally source is linked for these, so the dashboard shows the workbook figures without claiming verification" />
         <div className="grid grid-cols-1 gap-3 px-4 py-4 sm:grid-cols-2 sm:px-5">

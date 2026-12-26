@@ -131,3 +131,43 @@ export function indexVsAverage(rate: number | null, average: number | null): num
   if (rate === null || average === null || !average) return null;
   return rate / average - 1;
 }
+
+export interface ContinuityRow {
+  month: MonthKey;
+  label: string;
+  openQty: number;
+  inQty: number;
+  outQty: number;
+  closeQty: number;
+  closeValue: number;
+  expectedQty: number;
+  breaks: boolean;
+}
+
+/**
+ * Walk a stock item month by month, checking opening + inwards − outwards = closing.
+ * Negative closings are carried through, not clamped: LABSA closes December at
+ * −912.761 MT because the month-end production journal has not been posted, and
+ * hiding that would hide the thing worth seeing.
+ */
+export function continuity(rows: TallyMonthRow[], opening: number): ContinuityRow[] {
+  const out: ContinuityRow[] = [];
+  let open = opening;
+  for (const r of rows) {
+    if (r.inQty === 0 && r.outQty === 0 && r.closeQty === open) continue;
+    const expectedQty = open + r.inQty - r.outQty;
+    out.push({
+      month: r.month,
+      label: r.label,
+      openQty: open,
+      inQty: r.inQty,
+      outQty: r.outQty,
+      closeQty: r.closeQty,
+      closeValue: r.closeValue,
+      expectedQty,
+      breaks: Math.abs(expectedQty - r.closeQty) > 0.002,
+    });
+    open = r.closeQty;
+  }
+  return out;
+}
