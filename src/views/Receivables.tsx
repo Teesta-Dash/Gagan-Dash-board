@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion';
 import { AlertCircle, CalendarClock, ReceiptIndianRupee, Users } from 'lucide-react';
-import { Panel, PanelHeader, Badge } from '../components/ui';
+import { Panel, PanelHeader, Badge, Callout } from '../components/ui';
 import { Kpi } from '../components/Kpi';
 import { Donut, HBarList } from '../components/charts';
 import { DataTable } from '../components/DataTable';
@@ -26,6 +26,11 @@ export function Receivables({ data }: ViewProps) {
 
   return (
     <div className="space-y-4">
+      <Callout tone="info" title="These figures are the workbook's snapshot, dated 30 November 2026">
+        This tab reads the operations workbook's Debtors sheet. Tally's own trade receivables at 26 December 2026 are
+        ₹16.01 Cr across 70 bills, including December dispatches that the workbook snapshot predates. The Parties tab
+        carries the Tally figures with the taxable and GST split on each bill.
+      </Callout>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <Kpi label="Outstanding" value={outstanding} format={(n) => inrCompact(n)} sub={<span className="text-fog-300">{debtors.length} bills</span>} color={C.due} icon={<ReceiptIndianRupee className="h-4 w-4" />} />
         <Kpi label="Overdue" value={overdue} format={(n) => inrCompact(n)} sub={<span className="text-fog-300">{outstanding ? ((overdue / outstanding) * 100).toFixed(0) : 0}% of outstanding</span>} color={C.labsa} icon={<AlertCircle className="h-4 w-4" />} delay={0.05} invertDelta />
