@@ -1,4 +1,5 @@
 import type { BillRow } from './outstandings';
+import { normTallyParty } from './tally';
 import type { Txn } from './types';
 
 export interface PartyRow {
@@ -27,7 +28,18 @@ export interface PartyTable {
   unmatched: UnmatchedBills;
 }
 
-const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+/**
+ * One canonical spelling for both sides. The register's parties have already been
+ * through the alias table — which renames "DHANRAJ THAPAR AND SONS" to "Dhanraj
+ * Thapar & Sons" — while a bill carries Tally's own spelling, so a bill must take
+ * the same route before the two can be compared. "&" and "and" then collapse
+ * together, since the alias table trades one for the other.
+ */
+const norm = (s: string) =>
+  normTallyParty(s)
+    .toLowerCase()
+    .replace(/&/g, ' and ')
+    .replace(/[^a-z0-9]/g, '');
 
 /**
  * Register activity by party, with each party's open bills attached. A bill whose
