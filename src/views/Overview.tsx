@@ -143,12 +143,12 @@ export function Overview({ data, period, onSelectPeriod }: ViewProps) {
           delay={0.15}
         />
         <Kpi
-          label="Realised LABSA rate"
+          label="Average LABSA rate"
           value={labsaRate ?? 0}
           format={(n) => (labsaRate ? inr(n) : '—')}
-          delta={rateT.delta}
-          deltaLabel={rateT.label}
-          sub={<span className="text-fog-300">ex-carriage</span>}
+          delta={period === 'all' ? null : rateT.delta}
+          deltaLabel={period === 'all' ? undefined : rateT.label}
+          sub={<span className="text-fog-300">{period === 'all' ? 'FY to date · ex-carriage' : 'ex-carriage'}</span>}
           spark={months.map((m) => tallyRate(M.labsa, m, 'out') ?? 0)}
           color={C.order}
           icon={<TrendingUp className="h-4 w-4" />}

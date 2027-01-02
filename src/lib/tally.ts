@@ -1,6 +1,9 @@
 /* Tally registers exported from the linked Google Sheet (Sales Register, Purchase Register
    and the four monthly stock summaries). Everything here is parsed from the CSV tabs. */
 import type { MonthKey, RegisterId, Txn } from './types';
+import { parseCsv } from './csv';
+import { applyTaxSplit, footingBreaks, invoiceTaxIndex, parseBills, type BillRow, type Bucket } from './outstandings';
+import { applyBuckets, bucketFromRegister } from './supplierBuckets';
 
 export interface TallyMonthRow {
   month: MonthKey;
@@ -20,6 +23,13 @@ export interface TallyMonthly {
   acid7598: TallyMonthRow[];
 }
 
+export interface TallyBills {
+  receivable: BillRow[];
+  payable: BillRow[];
+  /** Register vouchers whose taxable + GST does not add up to Tally's own gross. */
+  unfooted: number;
+}
+
 export interface TallyData {
   company: string;
   period: string;
@@ -27,6 +37,7 @@ export interface TallyData {
   purchases: Txn[];
   monthly: TallyMonthly;
   opening: Record<keyof TallyMonthly, { qty: number; value: number }>;
+  bills: TallyBills;
 }
 
 const MONTHS: Record<string, number> = {
@@ -37,38 +48,6 @@ const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'Ju
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-/** Minimal RFC-4180 CSV reader (the Tally exports quote only a handful of fields). */
-export function parseCsv(text: string): string[][] {
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let field = '';
-  let quoted = false;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if (quoted) {
-      if (ch === '"') {
-        if (text[i + 1] === '"') {
-          field += '"';
-          i++;
-        } else quoted = false;
-      } else field += ch;
-    } else if (ch === '"') quoted = true;
-    else if (ch === ',') {
-      row.push(field);
-      field = '';
-    } else if (ch === '\n') {
-      row.push(field);
-      rows.push(row);
-      row = [];
-      field = '';
-    } else if (ch !== '\r') field += ch;
-  }
-  if (field.length || row.length) {
-    row.push(field);
-    rows.push(row);
-  }
-  return rows;
-}
 
 const clean = (v: string | undefined) => (v ?? '').replace(/\s+/g, ' ').trim();
 
@@ -500,11 +479,29 @@ export function buildTally(texts: {
   lab: string;
   acid98: string;
   acid7598: string;
+  billsReceivable?: string;
+  billsPayable?: string;
+  supplierBuckets?: string;
 }): TallyData {
   const monthly = parseTallyMonthly(texts);
   const sales = parseTallySales(texts.sales);
   const purchases = parseTallyPurchases(texts.purchases);
   const company = clean(parseCsv(texts.sales)[0]?.[0] ?? '') || 'Gagan Chemicals Pvt Ltd.';
+
+  const taxIndex = invoiceTaxIndex(texts.sales, texts.purchases);
+  /* The override file is hand-edited, so a typo in it must not take the tab down. */
+  let overrides: Record<string, Bucket> = {};
+  try {
+    const parsed = texts.supplierBuckets ? JSON.parse(texts.supplierBuckets) : {};
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) overrides = parsed as Record<string, Bucket>;
+  } catch {
+    overrides = {};
+  }
+  const buckets = bucketFromRegister(texts.purchases);
+
+  const receivable = applyTaxSplit(parseBills(texts.billsReceivable ?? '', 'receivable'), taxIndex);
+  const payable = applyBuckets(applyTaxSplit(parseBills(texts.billsPayable ?? '', 'payable'), taxIndex), buckets, overrides);
+
   return {
     company,
     period: monthly.period,
@@ -512,5 +509,8 @@ export function buildTally(texts: {
     purchases,
     monthly: monthly.monthly,
     opening: monthly.opening,
+    bills: { receivable, payable, unfooted: footingBreaks(taxIndex).length },
   };
 }
+
+export { parseCsv };

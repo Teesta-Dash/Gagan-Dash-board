@@ -1,4 +1,5 @@
 import type { DebtorRow, MonthKey, Txn } from './types';
+import type { TallyMonthRow } from './tally';
 
 export const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 
@@ -84,4 +85,118 @@ export function deltaPct(current: number, previous: number): number | null {
 
 export function pctOf(part: number, whole: number): number {
   return whole ? part / whole : 0;
+}
+/* ---------------- average rates ---------------- */
+
+export interface RatePoint {
+  month: MonthKey;
+  rate: number | null;
+  qty: number;
+  value: number;
+}
+
+const pickQty = (r: TallyMonthRow, dir: 'in' | 'out') => (dir === 'out' ? r.outQty : r.inQty);
+const pickVal = (r: TallyMonthRow, dir: 'in' | 'out') => (dir === 'out' ? r.outValue : r.inValue);
+
+/**
+ * Average rate per month. A month with no movement has no rate — returning 0 there
+ * would drag an average down and draw a line through the floor of a chart.
+ */
+export function monthlyRates(rows: TallyMonthRow[], dir: 'in' | 'out'): RatePoint[] {
+  return rows
+    .filter((r) => pickQty(r, dir) !== 0 || pickVal(r, dir) !== 0 || r.inQty !== 0 || r.outQty !== 0)
+    .map((r) => {
+      const qty = pickQty(r, dir);
+      const value = pickVal(r, dir);
+      return { month: r.month, qty, value, rate: qty > 0 ? value / qty : null };
+    });
+}
+
+/** Quantity-weighted rate across every month with movement. */
+export function fyWeightedRate(rows: TallyMonthRow[], dir: 'in' | 'out'): number | null {
+  let qty = 0;
+  let value = 0;
+  for (const r of rows) {
+    qty += pickQty(r, dir);
+    value += pickVal(r, dir);
+  }
+  return qty > 0 ? value / qty : null;
+}
+
+/**
+ * How far a month's rate sits from its own average, as a FRACTION — pct() multiplies
+ * by 100, so returning percentage points here renders 7.7% as 765.9%.
+ */
+export function indexVsAverage(rate: number | null, average: number | null): number | null {
+  if (rate === null || average === null || !average) return null;
+  return rate / average - 1;
+}
+
+export interface ContinuityRow {
+  month: MonthKey;
+  label: string;
+  openQty: number;
+  inQty: number;
+  outQty: number;
+  closeQty: number;
+  closeValue: number;
+  expectedQty: number;
+  breaks: boolean;
+}
+
+/**
+ * Walk a stock item month by month, checking opening + inwards − outwards = closing.
+ * Negative closings are carried through, not clamped: LABSA closes December at
+ * −912.761 MT because the month-end production journal has not been posted, and
+ * hiding that would hide the thing worth seeing.
+ */
+export function continuity(rows: TallyMonthRow[], opening: number): ContinuityRow[] {
+  const out: ContinuityRow[] = [];
+  let open = opening;
+  for (const r of rows) {
+    if (r.inQty === 0 && r.outQty === 0 && r.closeQty === open) continue;
+    const expectedQty = open + r.inQty - r.outQty;
+    out.push({
+      month: r.month,
+      label: r.label,
+      openQty: open,
+      inQty: r.inQty,
+      outQty: r.outQty,
+      closeQty: r.closeQty,
+      closeValue: r.closeValue,
+      expectedQty,
+      breaks: Math.abs(expectedQty - r.closeQty) > 0.002,
+    });
+    open = r.closeQty;
+  }
+  return out;
+}
+
+export interface PeriodTotals {
+  openQty: number;
+  inQty: number;
+  outQty: number;
+  closeQty: number;
+  closeValue: number;
+  breaks: boolean;
+}
+
+/**
+ * The same walk for the period as a whole: the opening the period started on, every
+ * inward and outward since, and the closing the last month reached.
+ */
+export function periodTotals(rows: ContinuityRow[]): PeriodTotals | null {
+  if (rows.length === 0) return null;
+  const last = rows[rows.length - 1];
+  const openQty = rows[0].openQty;
+  const inQty = rows.reduce((a, r) => a + r.inQty, 0);
+  const outQty = rows.reduce((a, r) => a + r.outQty, 0);
+  return {
+    openQty,
+    inQty,
+    outQty,
+    closeQty: last.closeQty,
+    closeValue: last.closeValue,
+    breaks: Math.abs(openQty + inQty - outQty - last.closeQty) > 0.002,
+  };
 }

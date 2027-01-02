@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* Prose in docs/ is not markup: without this, a bare word like "visible" or
+   "hidden" in a design document emits a utility class into the stylesheet. */
+@source not "../docs";
+
 @theme {
   --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;

@@ -2,9 +2,19 @@ import { useRef, useState } from 'react';
 import { CheckCircle2, FileSpreadsheet, Upload, AlertTriangle, Info, Link2 } from 'lucide-react';
 import { Panel, PanelHeader, Badge, Callout } from '../components/ui';
 import { DataTable } from '../components/DataTable';
-import { bytes, fmtDate, monthLabel, num } from '../lib/format';
+import { bytes, fmtDate, inr, monthLabel, mt, num } from '../lib/format';
 import { C } from '../lib/palette';
 import { TALLY_SHEET_URL } from '../data/useWorkbook';
+import { continuity, periodTotals, type ContinuityRow } from '../lib/analytics';
+
+/**
+ * Closings read off the live Tally Stock Summary, as a second pair of eyes on the
+ * CSV. Only LABSA was transcribed on 26-Dec-26; the rest are left undefined rather
+ * than re-reading the same file and calling the zero difference a check.
+ */
+const TRANSCRIBED: Partial<Record<'labsa' | 'lab' | 'acid98' | 'acid7598', number>> = {
+  labsa: -912.761,
+};
 import type { ViewProps } from './helpers';
 
 export function Source({ data, onUpload }: ViewProps & { onUpload: (file: File) => void }) {
@@ -171,6 +181,89 @@ export function Source({ data, onUpload }: ViewProps & { onUpload: (file: File) 
         </div>
       </Panel>
 
+
+      <Panel delay={0.21}>
+        <PanelHeader
+          title="Opening and closing, month by month"
+          subtitle="Every month walked through: opening + inwards − outwards against the closing in the same Tally row. This tests the register's own continuity, not agreement with a second reading — where a figure was transcribed off the Tally screen it is named beneath the table."
+        />
+        <div className="flex flex-col gap-5 px-1 pb-1">
+          {([
+            ['labsa', 'LABSA 90% /SULPHONIC ACID'],
+            ['lab', 'LAB (linear alkaline benzene)'],
+            ['acid98', 'SULPHURIC ACID 98%'],
+            ['acid7598', 'Sulphuric Acid 75-98%'],
+          ] as const).map(([key, title]) => {
+            const rows = continuity(data.tally.monthly[key], data.tally.opening[key].qty);
+            const last = rows[rows.length - 1];
+            const period = periodTotals(rows);
+            return (
+              <div key={key} className="flex flex-col gap-2">
+                <p className="flex items-center gap-2 text-xs font-medium text-fog-100">
+                  {title}
+                  {last && (
+                    <span className="font-mono text-[10.5px] text-fog-500">
+                      closing {mt(last.closeQty, 3)} · {inr(last.closeValue)}
+                    </span>
+                  )}
+                  {rows.some((r) => r.breaks) ? (
+                    <Badge tone="rose">continuity breaks</Badge>
+                  ) : (
+                    <Badge tone="emerald">continuity holds</Badge>
+                  )}
+                </p>
+                <DataTable
+                  rows={rows}
+                  columns={[
+                    { key: 'month', label: 'Month', sort: (r: ContinuityRow) => r.month, render: (r: ContinuityRow) => monthLabel(r.month, 'long') },
+                    { key: 'open', label: 'Opening', align: 'right' as const, sort: (r: ContinuityRow) => r.openQty, render: (r: ContinuityRow) => mt(r.openQty, 3) },
+                    { key: 'in', label: 'Inwards', align: 'right' as const, sort: (r: ContinuityRow) => r.inQty, render: (r: ContinuityRow) => (r.inQty ? mt(r.inQty, 3) : <span className="text-fog-700">—</span>) },
+                    { key: 'out', label: 'Outwards', align: 'right' as const, sort: (r: ContinuityRow) => r.outQty, render: (r: ContinuityRow) => (r.outQty ? mt(r.outQty, 3) : <span className="text-fog-700">—</span>) },
+                    { key: 'close', label: 'Closing', align: 'right' as const, sort: (r: ContinuityRow) => r.closeQty, render: (r: ContinuityRow) => <span className={r.closeQty < 0 ? 'text-due' : undefined}>{mt(r.closeQty, 3)}</span> },
+                    { key: 'value', label: 'Closing value', align: 'right' as const, sort: (r: ContinuityRow) => r.closeValue, render: (r: ContinuityRow) => <span className={r.closeValue < 0 ? 'text-due' : undefined}>{inr(r.closeValue)}</span> },
+                    { key: 'check', label: 'Check', align: 'right' as const, sort: (r: ContinuityRow) => (r.breaks ? 1 : 0), render: (r: ContinuityRow) => (r.breaks ? <span className="text-due">off by {mt(r.expectedQty - r.closeQty, 3)}</span> : <span className="text-fog-700">ok</span>) },
+                  ]}
+                  rowKey={(r: ContinuityRow) => `${key}-${r.month}`}
+                  pageSize={13}
+                  exportName={`continuity-${key}`}
+                  initialSort={{ key: 'month', dir: 'asc' }}
+                />
+                {period && (
+                  <p className="tabular flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-fog-800 pt-2 font-mono text-[11px] text-fog-400">
+                    <span>
+                      Period: opening <span className="text-fog-100">{mt(period.openQty, 3)}</span> + inwards{' '}
+                      <span className="text-fog-100">{mt(period.inQty, 3)}</span> − outwards{' '}
+                      <span className="text-fog-100">{mt(period.outQty, 3)}</span> = closing{' '}
+                      <span className={period.closeQty < 0 ? 'text-due' : 'text-fog-100'}>{mt(period.closeQty, 3)}</span>
+                    </span>
+                    <span className="text-fog-600">{period.breaks ? 'does not tie' : 'ties'}</span>
+                    <span className="ml-auto">
+                      {TRANSCRIBED[key] === undefined ? (
+                        <span className="text-fog-600">Tally closing not transcribed</span>
+                      ) : (
+                        <>
+                          Tally screen 26-Dec-26:{' '}
+                          <span className="text-fog-100">{mt(TRANSCRIBED[key]!, 3)}</span>{' '}
+                          <span className={Math.abs(TRANSCRIBED[key]! - period.closeQty) > 0.002 ? 'text-due' : 'text-fog-600'}>
+                            (difference {mt(TRANSCRIBED[key]! - period.closeQty, 3)})
+                          </span>
+                        </>
+                      )}
+                    </span>
+                  </p>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        <div className="px-1 pt-3">
+          <Callout tone="warn" title="December is not a closed month">
+            LABSA closes December at −912.761 MT because the stock journal that converts LAB into LABSA is posted on
+            the last day of the month and has not been entered yet. LAB and acid 98% are overstated by the quantities
+            that journal will consume. The arithmetic above still ties — the entry is simply missing.
+          </Callout>
+        </div>
+      </Panel>
       <Panel delay={0.24}>
         <PanelHeader title="Not checked against Tally" subtitle="No Tally source is linked for these, so the dashboard shows the workbook figures without claiming verification" />
         <div className="grid grid-cols-1 gap-3 px-4 py-4 sm:grid-cols-2 sm:px-5">
@@ -222,6 +315,19 @@ export function Source({ data, onUpload }: ViewProps & { onUpload: (file: File) 
           </details>
         </Panel>
       )}
+
+      <p className="px-1 font-mono text-[10.5px] text-fog-700">
+        Every panel's source, column by column, is written up in{' '}
+        <a
+          className="text-fog-500 underline underline-offset-2 hover:text-fog-300"
+          href="https://github.com/Teesta-Dash/Gagan-Dash-board/blob/main/docs/DATA-SOURCES.md"
+          target="_blank"
+          rel="noreferrer"
+        >
+          DATA-SOURCES.md
+        </a>
+        .
+      </p>
 
       <p className="px-1 font-mono text-[10.5px] text-fog-700">
         Parsed {new Date(data.parsedAt).toLocaleString('en-IN')} · colours used across the dashboard: <span style={{ color: C.labsa }}>LABSA</span>,{' '}

@@ -21,6 +21,9 @@ export const TALLY_FILES = {
   lab: `${BASE}uploads/tally/monthly-lab.csv`,
   acid98: `${BASE}uploads/tally/monthly-acid98.csv`,
   acid7598: `${BASE}uploads/tally/monthly-acid7598.csv`,
+  billsReceivable: `${BASE}uploads/tally/bills-receivable.csv`,
+  billsPayable: `${BASE}uploads/tally/bills-payable.csv`,
+  supplierBuckets: `${BASE}uploads/tally/supplier-buckets.json`,
 };
 
 export type LoadStatus = 'loading' | 'ready' | 'error';
@@ -45,6 +48,7 @@ const EMPTY_TALLY: TallyData = {
   purchases: [],
   monthly: { labsa: [], lab: [], acid98: [], acid7598: [] },
   opening: { labsa: { qty: 0, value: 0 }, lab: { qty: 0, value: 0 }, acid98: { qty: 0, value: 0 }, acid7598: { qty: 0, value: 0 } },
+  bills: { receivable: [], payable: [], unfooted: 0 },
 };
 
 async function loadTally(): Promise<TallyData | null> {
